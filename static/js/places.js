@@ -30,11 +30,23 @@ document.addEventListener('DOMContentLoaded', () => {
     );
   };
 
+  const mapsUrl = (lat, lng) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${lat},${lng}`)}`;
+
   const row = (i) => {
     const o = i.id === sel;
     const sv = savedSet.has(i.id);
-    return `<li class="item${o ? ' on' : ''}"><button class="row" type="button" data-id="${i.id}" aria-expanded="${o}" aria-controls="d${i.id}"><span class="ix" aria-hidden="true">${CATS[i.category][0]}</span><span class="rt"><b>${esc(i.title)}</b><small>${esc(i.neighborhood)} · ${esc(i.tariff)}</small></span></button><div class="rd" id="d${i.id}"${o ? '' : ' hidden'}><p>${esc(i.desc)}</p><p class="tx"><b>Senior insider tip</b>${esc(i.tip)}</p><p class="ct"><span>${esc(CATS[i.category][1])} · ${esc(i.contact)}</span><span class="acts"><button class="btn sm" type="button" data-save="${i.id}" aria-pressed="${sv}">${sv ? 'Saved' : 'Save place'}</button><button class="btn sm" type="button" data-map="${i.id}">Show on map</button></span></p></div></li>`;
+    return `<li class="item${o ? ' on' : ''}"><button class="row" type="button" data-id="${i.id}" aria-expanded="${o}" aria-controls="d${i.id}"><span class="ix" aria-hidden="true">${CATS[i.category][0]}</span><span class="rt"><b>${esc(i.title)}</b><small>${esc(i.neighborhood)} · ${esc(i.tariff)}</small></span></button><div class="rd" id="d${i.id}"${o ? '' : ' hidden'}><p>${esc(i.desc)}</p><p class="tx"><b>Senior insider tip</b>${esc(i.tip)}</p><p class="ct"><span>${esc(CATS[i.category][1])} · ${esc(i.contact)}</span><span class="acts"><button class="btn sm" type="button" data-save="${i.id}" aria-pressed="${sv}">${sv ? 'Saved' : 'Save place'}</button><button class="btn sm" type="button" data-map="${i.id}">Show on map</button><a class="btn sm" href="${mapsUrl(i.lat, i.lng)}" target="_blank" rel="noopener noreferrer">Directions</a></span></p></div></li>`;
   };
+
+  function syncUrl() {
+    try {
+      const p = new URLSearchParams();
+      if (cat !== 'all') p.set('c', cat);
+      if ($('#q').value.trim()) p.set('q', $('#q').value.trim());
+      if (sel) p.set('place', String(sel));
+      history.replaceState(null, '', p.toString() ? `?${p}` : location.pathname);
+    } catch (e) {}
+  }
 
   function mark() {
     Object.entries(mk).forEach(([k, m]) => {
@@ -54,7 +66,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (map) {
       layer.clearLayers();
       v.forEach((i) => layer.addLayer(mk[i.id]));
-      if (v.length) {
+      if (v.length && !sel) {
         map.fitBounds(
           L.latLngBounds(v.map((i) => [i.lat, i.lng])).pad(0.35),
           { maxZoom: 16, animate: !prm }
@@ -62,24 +74,20 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       mark();
     }
-    try {
-      const p = new URLSearchParams();
-      if (cat !== 'all') p.set('c', cat);
-      if ($('#q').value.trim()) p.set('q', $('#q').value.trim());
-      history.replaceState(null, '', p.toString() ? `?${p}` : location.pathname);
-    } catch (e) {}
+    syncUrl();
   }
 
   function pick(id, view) {
-    sel = id;
     const i = itemsData.find((x) => x.id === id);
     if (!i) return;
+    sel = id;
     $$('.row').forEach((b) => {
       const on = +b.dataset.id === id;
       b.setAttribute('aria-expanded', String(on));
       b.closest('.item').classList.toggle('on', on);
       $(`#d${b.dataset.id}`).hidden = !on;
     });
+    syncUrl();
     if (!map) return;
     mark();
     map.once('moveend', () => mk[id] && mk[id].openPopup());
@@ -95,6 +103,10 @@ document.addEventListener('DOMContentLoaded', () => {
   const p = new URLSearchParams(location.search);
   if (CATS[p.get('c')] || p.get('c') === 'saved') cat = p.get('c');
   $('#q').value = p.get('q') || '';
+  const initialPlaceId = p.get('place') ? +p.get('place') : null;
+  if (initialPlaceId && itemsData.some((x) => x.id === initialPlaceId)) {
+    sel = initialPlaceId;
+  }
   $('#chips').innerHTML = [['all', 'All'], ['saved', 'Saved']]
     .concat(Object.entries(CATS).map(([k, v]) => [k, v[1]]))
     .map(([k, l]) => `<button class="chip" type="button" data-c="${k}" aria-pressed="false">${l}</button>`)
@@ -122,7 +134,7 @@ document.addEventListener('DOMContentLoaded', () => {
       zIndexOffset: -100,
     })
       .addTo(map)
-      .bindPopup('<div class="pop"><b>Malnad College of Engineering</b><span>Central anchor for student orientation.</span></div>');
+      .bindPopup(`<div class="pop"><b>Malnad College of Engineering</b><span>Central anchor for student orientation.</span><a href="${mapsUrl(13.0072, 76.0963)}" target="_blank" rel="noopener noreferrer">Open in Google Maps</a></div>`);
 
     itemsData.forEach((i) => {
       mk[i.id] = L.marker([i.lat, i.lng], {
@@ -135,7 +147,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }),
       })
         .bindPopup(
-          `<div class="pop"><b>${esc(i.title)}</b><span>${esc(i.neighborhood)}</span><span>Tariff: ${esc(i.tariff)}</span><em>Senior tip: ${esc(i.tip)}</em></div>`
+          `<div class="pop"><b>${esc(i.title)}</b><span>${esc(i.neighborhood)}</span><span>Tariff: ${esc(i.tariff)}</span><em>Senior tip: ${esc(i.tip)}</em><a href="${mapsUrl(i.lat, i.lng)}" target="_blank" rel="noopener noreferrer">Open in Google Maps</a></div>`
         )
         .on('click', () => {
           sel = i.id;
@@ -146,6 +158,7 @@ document.addEventListener('DOMContentLoaded', () => {
             $(`#d${b.dataset.id}`).hidden = !on;
           });
           mark();
+          syncUrl();
           const onEl = $('.item.on');
           if (onEl) onEl.scrollIntoView({ block: 'nearest', behavior: prm ? 'auto' : 'smooth' });
         });
@@ -155,6 +168,9 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   render();
+  if (sel && map) {
+    pick(sel, false);
+  }
   $('#q').addEventListener('input', render);
   $('#chips').addEventListener('click', (e) => {
     const c = e.target.closest('.chip');

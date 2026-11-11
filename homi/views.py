@@ -491,6 +491,29 @@ def friends(request):
     )
 
 
+def _resolve_place_map_url(where_text: str, places: list[Place]) -> str:
+    text = (where_text or '').strip().lower()
+    if not text or text == 'to be decided':
+        return ''
+    places_url = reverse('places')
+    keyword_targets = [
+        ('green oasis', 'Green Oasis'),
+        ('central library', 'Green Oasis'),
+        ('mechanical', 'Mechanical Block'),
+        ('main gate', 'Main Gate'),
+        ('administrative office', 'KSRTC'),
+        ('sanjeevini', 'Sanjeevini'),
+        ('dwaraka', 'Dwaraka'),
+        ('maharaja', 'Maharaja Park'),
+    ]
+    for needle, place_hint in keyword_targets:
+        if needle in text:
+            match = next((p for p in places if place_hint.lower() in p.title.lower() or place_hint.lower() in p.neighborhood.lower()), None)
+            if match:
+                return f'{places_url}?place={match.id}'
+    return places_url
+
+
 @login_required
 def study(request):
     me_profile = _get_or_create_profile(request.user)
@@ -498,6 +521,7 @@ def study(request):
         return create_study_group(request)
 
     joined_ids = set(request.user.study_groups.values_list('id', flat=True))
+    all_places = list(Place.objects.all())
     groups = [
         {
             'id': g.id,
@@ -505,6 +529,7 @@ def study(request):
             'subject': g.subject,
             'when': g.when_text,
             'where': g.where,
+            'map_url': _resolve_place_map_url(g.where, all_places),
             'count': g.member_count,
             'joined': g.id in joined_ids,
         }
@@ -585,12 +610,14 @@ def toggle_study_group(request, group_id: int):
 def events(request):
     me_profile = _get_or_create_profile(request.user)
     rsvp_ids = set(request.user.rsvp_events.values_list('id', flat=True))
+    all_places = list(Place.objects.all())
     event_list = [
         {
             'id': e.id,
             'title': e.title,
             'when': e.when_text,
             'where': e.where,
+            'map_url': _resolve_place_map_url(e.where, all_places),
             'count': e.rsvp_count,
             'going': e.id in rsvp_ids,
         }

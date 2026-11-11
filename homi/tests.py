@@ -475,3 +475,18 @@ class PlacesMessagesAndSeedTests(TestCase):
             HTTP_ACCEPT='application/json',
         )
         self.assertEqual(blocked.status_code, 429)
+
+    def test_map_deep_links_and_google_maps_directions(self):
+        u1 = User.objects.get(username='4MC26CS014')
+        client = Client()
+        client.force_login(u1)
+
+        em_html = client.get(reverse('emergency')).content.decode()
+        self.assertIn('?c=medical&amp;place=', em_html)
+        self.assertIn('https://www.google.com/maps/search/?api=1&amp;query=', em_html)
+
+        study_html = client.get(reverse('study')).content.decode()
+        self.assertIn('/places/?place=', study_html)
+
+        events_html = client.get(reverse('events')).content.decode()
+        self.assertIn('/places/?place=', events_html)
