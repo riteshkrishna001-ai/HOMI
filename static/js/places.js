@@ -1,0 +1,194 @@
+document.addEventListener('DOMContentLoaded', () => {
+  const { $, $$, prm, esc, postForm, readJsonScript } = window.Homi;
+  const itemsData = readJsonScript('places-data', []);
+  const savedSet = new Set(readJsonScript('saved-ids-data', []));
+  const saveTemplate = $('#list').dataset.saveUrlTemplate || '/api/places/999999/save/';
+
+  const CATS = {
+    pg: ['H', 'Hostels & PGs'],
+    food: ['M', 'Food & messes'],
+    places: ['G', 'Restorative spaces'],
+    transit: ['T', 'Transit'],
+    medical: ['+', '24/7 medical'],
+  };
+
+  let map;
+  let layer;
+  let cat = 'all';
+  let sel = null;
+  const mk = {};
+
+  const vis = () => {
+    const q = $('#q').value.trim().toLowerCase();
+    return itemsData.filter(
+      (i) =>
+        (cat === 'all' || (cat === 'saved' ? savedSet.has(i.id) : i.category === cat)) &&
+        (!q ||
+          `${i.title} ${i.desc} ${i.neighborhood} ${i.tip} ${CATS[i.category][1]}`
+            .toLowerCase()
+            .includes(q))
+    );
+  };
+
+  const row = (i) => {
+    const o = i.id === sel;
+    const sv = savedSet.has(i.id);
+    return `<li class="item${o ? ' on' : ''}"><button class="row" type="button" data-id="${i.id}" aria-expanded="${o}" aria-controls="d${i.id}"><span class="ix" aria-hidden="true">${CATS[i.category][0]}</span><span class="rt"><b>${esc(i.title)}</b><small>${esc(i.neighborhood)} · ${esc(i.tariff)}</small></span></button><div class="rd" id="d${i.id}"${o ? '' : ' hidden'}><p>${esc(i.desc)}</p><p class="tx"><b>Senior insider tip</b>${esc(i.tip)}</p><p class="ct"><span>${esc(CATS[i.category][1])} · ${esc(i.contact)}</span><span class="acts"><button class="btn sm" type="button" data-save="${i.id}" aria-pressed="${sv}">${sv ? 'Saved' : 'Save place'}</button><button class="btn sm" type="button" data-map="${i.id}">Show on map</button></span></p></div></li>`;
+  };
+
+  function mark() {
+    Object.entries(mk).forEach(([k, m]) => {
+      const el = m.getElement();
+      if (el) el.classList.toggle('sel', +k === sel);
+    });
+  }
+
+  function render() {
+    const v = vis();
+    $('#count').textContent = v.length + (v.length === 1 ? ' place' : ' places');
+    if (sel && !v.some((i) => i.id === sel)) sel = null;
+    $('#list').innerHTML = v.length
+      ? v.map(row).join('')
+      : '<li class="empty"><h2>No places match</h2><p>Try a broader search or reset the filters.</p><button class="btn" type="button" id="clr">Clear all filters</button></li>';
+    $$('.chip').forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.c === cat)));
+    if (map) {
+      layer.clearLayers();
+      v.forEach((i) => layer.addLayer(mk[i.id]));
+      if (v.length) {
+        map.fitBounds(
+          L.latLngBounds(v.map((i) => [i.lat, i.lng])).pad(0.35),
+          { maxZoom: 16, animate: !prm }
+        );
+      }
+      mark();
+    }
+    try {
+      const p = new URLSearchParams();
+      if (cat !== 'all') p.set('c', cat);
+      if ($('#q').value.trim()) p.set('q', $('#q').value.trim());
+      history.replaceState(null, '', p.toString() ? `?${p}` : location.pathname);
+    } catch (e) {}
+  }
+
+  function pick(id, view) {
+    sel = id;
+    const i = itemsData.find((x) => x.id === id);
+    if (!i) return;
+    $$('.row').forEach((b) => {
+      const on = +b.dataset.id === id;
+      b.setAttribute('aria-expanded', String(on));
+      b.closest('.item').classList.toggle('on', on);
+      $(`#d${b.dataset.id}`).hidden = !on;
+    });
+    if (!map) return;
+    mark();
+    map.once('moveend', () => mk[id] && mk[id].openPopup());
+    map.flyTo([i.lat, i.lng], 17, { animate: !prm, duration: 1 });
+    if (view) {
+      const r = $('#map').getBoundingClientRect();
+      if (r.top < 0 || r.bottom > window.innerHeight) {
+        $('#map').scrollIntoView({ behavior: prm ? 'auto' : 'smooth', block: 'center' });
+      }
+    }
+  }
+
+  const p = new URLSearchParams(location.search);
+  if (CATS[p.get('c')] || p.get('c') === 'saved') cat = p.get('c');
+  $('#q').value = p.get('q') || '';
+  $('#chips').innerHTML = [['all', 'All'], ['saved', 'Saved']]
+    .concat(Object.entries(CATS).map(([k, v]) => [k, v[1]]))
+    .map(([k, l]) => `<button class="chip" type="button" data-c="${k}" aria-pressed="false">${l}</button>`)
+    .join('');
+  $('#key').innerHTML = Object.values(CATS)
+    .map((v) => `<span><b>${v[0]}</b>${v[1]}</span>`)
+    .join('');
+
+  if (window.L) {
+    $('#map').innerHTML = '';
+    map = L.map('map', { scrollWheelZoom: false }).setView([13.0072, 76.0963], 15);
+    layer = L.layerGroup().addTo(map);
+    map.on('focus', () => map.scrollWheelZoom.enable()).on('blur', () => map.scrollWheelZoom.disable());
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '© OpenStreetMap contributors',
+    }).addTo(map);
+    L.marker([13.0072, 76.0963], {
+      icon: L.divIcon({
+        className: '',
+        html: '<span class="pin campus">MCE Hassan</span>',
+        iconSize: [110, 34],
+        iconAnchor: [55, 17],
+      }),
+      zIndexOffset: -100,
+    })
+      .addTo(map)
+      .bindPopup('<div class="pop"><b>Malnad College of Engineering</b><span>Central anchor for student orientation.</span></div>');
+
+    itemsData.forEach((i) => {
+      mk[i.id] = L.marker([i.lat, i.lng], {
+        title: i.title,
+        icon: L.divIcon({
+          className: '',
+          html: `<span class="pin">${CATS[i.category][0]}</span>`,
+          iconSize: [34, 34],
+          iconAnchor: [17, 17],
+        }),
+      })
+        .bindPopup(
+          `<div class="pop"><b>${esc(i.title)}</b><span>${esc(i.neighborhood)}</span><span>Tariff: ${esc(i.tariff)}</span><em>Senior tip: ${esc(i.tip)}</em></div>`
+        )
+        .on('click', () => {
+          sel = i.id;
+          $$('.row').forEach((b) => {
+            const on = +b.dataset.id === i.id;
+            b.setAttribute('aria-expanded', String(on));
+            b.closest('.item').classList.toggle('on', on);
+            $(`#d${b.dataset.id}`).hidden = !on;
+          });
+          mark();
+          const onEl = $('.item.on');
+          if (onEl) onEl.scrollIntoView({ block: 'nearest', behavior: prm ? 'auto' : 'smooth' });
+        });
+    });
+  } else {
+    $('#map').innerHTML = '<p class="nomap">The map needs an internet connection. The list still works.</p>';
+  }
+
+  render();
+  $('#q').addEventListener('input', render);
+  $('#chips').addEventListener('click', (e) => {
+    const c = e.target.closest('.chip');
+    if (c) {
+      cat = c.dataset.c;
+      render();
+    }
+  });
+
+  $('#list').addEventListener('click', async (e) => {
+    if (e.target.closest('#clr')) {
+      cat = 'all';
+      $('#q').value = '';
+      return render();
+    }
+    const sv = e.target.closest('[data-save]');
+    if (sv) {
+      const placeId = +sv.dataset.save;
+      sv.disabled = true;
+      const url = saveTemplate.replace('999999', String(placeId));
+      const res = await postForm(url, {});
+      sv.disabled = false;
+      if (res.ok) {
+        if (res.data.saved) savedSet.add(placeId);
+        else savedSet.delete(placeId);
+        sv.setAttribute('aria-pressed', String(res.data.saved));
+        sv.textContent = res.data.saved ? 'Saved' : 'Save place';
+        if (cat === 'saved') render();
+      }
+      return;
+    }
+    const m = e.target.closest('[data-map]');
+    if (m) return pick(+m.dataset.map, true);
+    const r = e.target.closest('.row');
+    if (r) pick(+r.dataset.id, true);
+  });
+});

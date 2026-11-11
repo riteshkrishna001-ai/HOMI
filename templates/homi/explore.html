@@ -1,0 +1,29 @@
+{% extends "base_app.html" %}
+{% load static %}
+
+{% block content %}
+<div class="bento">
+  <section class="card wide" aria-labelledby="nh">
+    <h2 id="nh">Nearby essentials</h2>
+    <p class="sub">Tap a category to see verified places on the map.</p>
+    <div class="ico">
+      <a href="{% url 'places' %}?c=food"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3v7M5 3v4a2 2 0 0 0 4 0V3M7 10v11M17 3c-2 2-3 5-3 8h3v10"/></svg></i>Messes</a>
+      <a href="{% url 'places' %}?c=pg"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19V8M3 15h18v4M21 15v-3a3 3 0 0 0-3-3h-7v6"/></svg></i>PGs</a>
+      <a href="{% url 'places' %}?c=transit"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14v13H5zM5 11h14M7 20v-3M17 20v-3"/></svg></i>Transit</a>
+      <a href="{% url 'places' %}?c=medical"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6v5h5v6h-5v5H9v-5H4V9h5z"/></svg></i>Medical</a>
+      <a href="{% url 'places' %}?c=places"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19c0-8 5-14 14-14 0 9-6 14-14 14zM5 19l7-7"/></svg></i>Green</a>
+    </div>
+  </section>
+  <a class="card tall" href="{% url 'community' %}"><p class="lbl">Ask &amp; answer</p><p class="val" id="v-q">{{ questions_count }} open</p><span class="gl g-star" aria-hidden="true"></span></a>
+  <a class="card tall" href="{% url 'friends' %}"><p class="lbl">Friend matches</p><p class="val" id="v-f">{{ top_match_text }}</p><span class="gl g-gauge" aria-hidden="true"></span></a>
+  <a class="card" href="{% url 'study' %}"><p class="lbl">Study hub</p><p class="val" id="v-s">{{ groups_count }} joined</p></a>
+  <a class="card tall" href="{% url 'events' %}"><p class="lbl">Campus events</p><p class="val" id="v-e">{{ events_count }} going</p><span class="gl g-cal" aria-hidden="true"></span></a>
+  <a class="card" href="{% url 'places' %}?c=saved"><p class="lbl">Saved places</p><p class="val" id="v-p">{{ saved_count }} saved</p></a>
+  <a class="card tall" href="{% url 'messages' %}"><p class="lbl">Messages</p><p class="val" id="v-m">{{ chats_count }} {% if chats_count == 1 %}chat{% else %}chats{% endif %}</p><span class="gl g-bub" aria-hidden="true"></span></a>
+  <a class="card tall" href="{% url 'emergency' %}"><p class="lbl">Emergency</p><p class="val">{{ emergency_count }} numbers</p><span class="gl g-shield" aria-hidden="true"></span></a>
+</div>
+{% endblock %}
+
+{% block page_scripts %}
+<script src="{% static 'js/explore.js' %}"></script>
+{% endblock %}

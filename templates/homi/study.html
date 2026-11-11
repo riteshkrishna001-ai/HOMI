@@ -1,0 +1,50 @@
+{% extends "base_app.html" %}
+{% load static %}
+
+{% block content %}
+<div class="stack">
+  <div class="stack" id="gr">
+    {% for g in groups %}
+    <article class="card">
+      <div class="ev">
+        <div>
+          <p class="lbl">{{ g.subject }}</p>
+          <h2>{{ g.title }}</h2>
+          <p>{{ g.when }} · {{ g.where }} · <span class="gc">{{ g.count }} {% if g.count == 1 %}member{% else %}members{% endif %}</span></p>
+        </div>
+        <form method="post" action="{% url 'toggle_study_group' g.id %}" class="sg-form">
+          {% csrf_token %}
+          <button class="btn" type="submit" data-toggle-url="{% url 'toggle_study_group' g.id %}" aria-pressed="{% if g.joined %}true{% else %}false{% endif %}">{% if g.joined %}Joined{% else %}Join group{% endif %}</button>
+        </form>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  <details class="card">
+    <summary class="btn">Start a study group</summary>
+    <form id="ng" method="post" action="{% url 'create_study_group' %}">
+      {% csrf_token %}
+      <div class="fld">
+        <label for="gt">Group name</label>
+        <input id="gt" name="title" type="text" required maxlength="120">
+      </div>
+      <div class="two">
+        <div class="fld">
+          <label for="gs">Subject</label>
+          <input id="gs" name="sub" type="text" required maxlength="120">
+        </div>
+        <div class="fld">
+          <label for="gw">When</label>
+          <input id="gw" name="when" type="text" required maxlength="120" placeholder="e.g. Friday · 5 PM">
+        </div>
+      </div>
+      <button class="btn pri" type="submit">Create group</button>
+      <p class="hint" id="sg-msg" role="status"></p>
+    </form>
+  </details>
+</div>
+{% endblock %}
+
+{% block page_scripts %}
+<script src="{% static 'js/study.js' %}"></script>
+{% endblock %}

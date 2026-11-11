@@ -1,0 +1,26 @@
+{% extends "base_app.html" %}
+{% load static %}
+
+{% block content %}
+<div class="stack" id="ev">
+  {% for e in events %}
+  <article class="card">
+    <div class="ev">
+      <div>
+        <p class="lbl">{{ e.when }}</p>
+        <h2>{{ e.title }}</h2>
+        <p>{{ e.where }} · <span class="ec">{{ e.count }}</span> going</p>
+      </div>
+      <form method="post" action="{% url 'toggle_event_rsvp' e.id %}" class="ev-form">
+        {% csrf_token %}
+        <button class="btn" type="submit" data-rsvp-url="{% url 'toggle_event_rsvp' e.id %}" aria-pressed="{% if e.going %}true{% else %}false{% endif %}">{% if e.going %}Going{% else %}RSVP{% endif %}</button>
+      </form>
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% endblock %}
+
+{% block page_scripts %}
+<script src="{% static 'js/events.js' %}"></script>
+{% endblock %}

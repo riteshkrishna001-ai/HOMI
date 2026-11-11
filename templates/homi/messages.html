@@ -1,0 +1,50 @@
+{% extends "base_app.html" %}
+{% load static %}
+
+{% block content %}
+{% if peers %}
+<div class="msgs" data-poll-url="{% url 'api_messages' %}">
+  <div class="card" style="padding:0">
+    <ul class="pl2" id="pl">
+      {% for p in peers %}
+      <li>
+        <button type="button" data-p="{{ p.user_id }}"{% if p.active %} aria-current="true"{% endif %}>
+          <span class="av" aria-hidden="true">{{ p.initials }}</span>
+          <span><b>{{ p.name }}</b><small>{{ p.preview }}</small></span>
+        </button>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+  <div class="card" style="padding:0">
+    <div class="th" id="th" aria-live="polite">
+      {% if thread %}
+        {% for m in thread %}
+        <div class="m{% if m.me %} me{% endif %}" data-msg-id="{{ m.id }}">{{ m.body }}</div>
+        {% endfor %}
+      {% else %}
+        <p class="mu">Start the conversation. Say who you are and what you’d like to ask.</p>
+      {% endif %}
+    </div>
+    <form class="comp" id="cm" method="post" action="{% url 'api_send_message' %}">
+      {% csrf_token %}
+      <input type="hidden" name="to" id="to-id" value="{{ active_peer.user_id }}">
+      <div>
+        <label for="mi" id="to">Message to {{ active_peer.full_name }}</label>
+        <input id="mi" name="body" type="text" autocomplete="off" maxlength="500" required>
+      </div>
+      <button class="btn pri" type="submit">Send</button>
+    </form>
+  </div>
+</div>
+<p class="note">Messages refresh automatically every few seconds.</p>
+{% else %}
+<div class="card">
+  <p class="mu">No other students have registered yet. Once peers join Homi, you can message them here.</p>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block page_scripts %}
+<script src="{% static 'js/messages.js' %}"></script>
+{% endblock %}

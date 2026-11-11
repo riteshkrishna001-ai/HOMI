@@ -1,0 +1,54 @@
+{% extends "base_app.html" %}
+{% load static %}
+
+{% block content %}
+<div class="stack">
+  <section class="card me-card">
+    <span class="av" id="pa" aria-hidden="true">{{ profile.initials }}</span>
+    <div>
+      <h2 id="pn">{{ profile.full_name }}</h2>
+      <p class="mu" id="pm">{{ profile.usn }} · {{ profile.year_ordinal }} year · {{ profile.department_name }}</p>
+    </div>
+  </section>
+
+  <form class="card" id="pf" method="post" action="{% url 'profile' %}">
+    {% csrf_token %}
+    <h2>Your details</h2>
+    <div class="two">
+      <div class="fld">
+        <label for="nm">Full name</label>
+        <input id="nm" name="name" type="text" required maxlength="100" value="{{ profile.full_name }}">
+      </div>
+      <div class="fld">
+        <label for="tn">Hometown</label>
+        <input id="tn" name="town" type="text" maxlength="100" value="{{ profile.hometown }}">
+      </div>
+    </div>
+    <fieldset>
+      <legend>Goals, used for friend matching</legend>
+      <div class="gs" id="gs">
+        {% for g in goals_choices %}
+        <label><input type="checkbox" name="goals" value="{{ g }}"{% if g in profile.goals %} checked{% endif %}><span>{{ g }}</span></label>
+        {% endfor %}
+      </div>
+    </fieldset>
+    <button class="btn pri" type="submit">Save changes</button>
+    <p class="hint" id="sv" role="status">{{ saved_message }}</p>
+  </form>
+
+  <div class="two">
+    <form method="post" action="{% url 'clear_activity' %}" id="wipe-form">
+      {% csrf_token %}
+      <button class="btn" type="submit" id="wipe">Clear saved activity</button>
+    </form>
+    <form method="post" action="{% url 'logout' %}" id="logout-form">
+      {% csrf_token %}
+      <button class="btn" type="submit" id="out">Log out</button>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block page_scripts %}
+<script src="{% static 'js/profile.js' %}"></script>
+{% endblock %}

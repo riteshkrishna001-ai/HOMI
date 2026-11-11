@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Log in · Homi{% endblock %}
+
+{% block extra_head %}
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600&display=swap" rel="stylesheet">
+{% endblock %}
+
+{% block body %}
+<a class="skip" href="#main">Skip to main content</a>
+<main class="login" id="main">
+  <div class="card">
+    <a class="brand" href="{% url 'landing' %}"><span class="crest" aria-hidden="true">H</span>Homi</a>
+    <h1>Welcome to Homi</h1>
+    <p class="mu" style="margin-bottom:20px">Log in with your University Seat Number to see places, seniors and answers made for MCE students.</p>
+
+    <div class="chips" style="margin-bottom:16px" role="group" aria-label="Account mode">
+      <button class="chip" type="button" data-auth-mode="login" aria-pressed="{% if mode != 'signup' %}true{% else %}false{% endif %}">Log in</button>
+      <button class="chip" type="button" data-auth-mode="signup" aria-pressed="{% if mode == 'signup' %}true{% else %}false{% endif %}">Create account</button>
+    </div>
+
+    {% if rate_error %}
+    <p class="err" role="alert">{{ rate_error }}</p>
+    {% endif %}
+
+    <form id="lf-login" method="post" action="{% url 'login' %}" novalidate{% if mode == 'signup' %} hidden{% endif %}>
+      {% csrf_token %}
+      <input type="hidden" name="mode" value="login">
+      <input type="hidden" name="next" value="{{ next_url }}">
+
+      {% if login_form.non_field_errors %}
+      <p class="err" role="alert">{{ login_form.non_field_errors.0 }}</p>
+      {% endif %}
+
+      <div class="fld">
+        <label for="usn-login">University Seat Number (USN)</label>
+        <input id="usn-login" name="usn" type="text" autocomplete="username" autocapitalize="characters" spellcheck="false" maxlength="10" placeholder="4MC24CS089" value="{{ login_form.usn.value|default:'' }}" aria-describedby="uh-login ue-login"{% if login_form.usn.errors %} aria-invalid="true"{% endif %} style="text-transform:uppercase;font-family:ui-monospace,Menlo,monospace;letter-spacing:.04em">
+        <p class="hint" id="uh-login">Format: 4MC, year, branch, number.</p>
+        <p class="err" id="ue-login" role="alert">{% if login_form.usn.errors %}{{ login_form.usn.errors.0 }}{% endif %}</p>
+      </div>
+
+      <div class="fld">
+        <label for="pw-login">Password</label>
+        <input id="pw-login" name="password" type="password" autocomplete="current-password" aria-describedby="pe-login"{% if login_form.password.errors %} aria-invalid="true"{% endif %}>
+        <p class="err" id="pe-login" role="alert">{% if login_form.password.errors %}{{ login_form.password.errors.0 }}{% endif %}</p>
+      </div>
+
+      <button class="btn pri" type="submit">Log in</button>
+    </form>
+
+    <form id="lf" method="post" action="{% url 'login' %}" novalidate{% if mode != 'signup' %} hidden{% endif %}>
+      {% csrf_token %}
+      <input type="hidden" name="mode" value="signup">
+      <input type="hidden" name="next" value="{{ next_url }}">
+
+      <div class="fld">
+        <label for="usn">University Seat Number (USN)</label>
+        <input id="usn" name="usn" type="text" autocomplete="username" autocapitalize="characters" spellcheck="false" maxlength="10" placeholder="4MC24CS089" value="{{ signup_form.usn.value|default:'' }}" aria-describedby="uh ue"{% if signup_form.usn.errors %} aria-invalid="true"{% endif %} style="text-transform:uppercase;font-family:ui-monospace,Menlo,monospace;letter-spacing:.04em">
+        <p class="hint" id="uh">Format: 4MC, year, branch, number.</p>
+        <p class="err" id="ue" role="alert">{% if signup_form.usn.errors %}{{ signup_form.usn.errors.0 }}{% endif %}</p>
+      </div>
+
+      <div class="fld">
+        <label for="pw-signup">Password</label>
+        <input id="pw-signup" name="password" type="password" autocomplete="new-password" aria-describedby="ph-signup pe-signup"{% if signup_form.password.errors %} aria-invalid="true"{% endif %}>
+        <p class="hint" id="ph-signup">Use at least 8 characters.</p>
+        <p class="err" id="pe-signup" role="alert">{% if signup_form.password.errors %}{{ signup_form.password.errors.0 }}{% endif %}</p>
+      </div>
+
+      <div class="fld">
+        <label for="nm">Full name</label>
+        <input id="nm" name="name" type="text" autocomplete="name" value="{{ signup_form.name.value|default:'' }}" aria-describedby="ne"{% if signup_form.name.errors %} aria-invalid="true"{% endif %}>
+        <p class="err" id="ne" role="alert">{% if signup_form.name.errors %}{{ signup_form.name.errors.0 }}{% endif %}</p>
+      </div>
+
+      <div class="fld">
+        <label for="tn">Hometown (optional)</label>
+        <input id="tn" name="town" type="text" autocomplete="off" value="{{ signup_form.town.value|default:'' }}">
+      </div>
+
+      <fieldset>
+        <legend>Your goals (optional)</legend>
+        <div class="gs" id="gs">
+          {% for g in goals_choices %}
+          <label><input type="checkbox" name="goals" value="{{ g }}"{% if g in selected_goals %} checked{% endif %}><span>{{ g }}</span></label>
+          {% endfor %}
+        </div>
+      </fieldset>
+
+      <button class="btn pri" type="submit">Create account</button>
+    </form>
+
+    <p class="hint" style="margin-top:16px">Your USN verifies you are an MCE student and is never shown to other students.</p>
+  </div>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'js/common.js' %}"></script>
+<script src="{% static 'js/login.js' %}"></script>
+{% endblock %}

@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{{ page_title }} · Homi{% endblock %}
+
+{% block body %}
+<a class="skip" href="#main">Skip to main content</a>
+<div class="app">
+  {% if show_back %}<a class="back" href="{% url 'explore' %}">‹ Explore</a>{% endif %}
+  {% include "partials/header.html" %}
+  <main id="main">{% block content %}{% endblock %}</main>
+</div>
+{% include "partials/bottom_nav.html" %}
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'js/common.js' %}"></script>
+{% block page_scripts %}{% endblock %}
+{% endblock %}

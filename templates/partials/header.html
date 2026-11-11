@@ -1,0 +1,7 @@
+<header class="top">
+  <div>
+    <p class="hi" id="hi">Hi, {{ profile.first_name|default:request.user.first_name|default:"Student" }}</p>
+    <h1>{{ page_title }}</h1>
+  </div>
+  <a class="av" id="av" href="{% url 'profile' %}" aria-label="Your profile"><span aria-hidden="true">{{ profile.initials|default:"H" }}</span></a>
+</header>

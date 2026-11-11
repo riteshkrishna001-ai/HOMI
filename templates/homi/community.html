@@ -1,0 +1,71 @@
+{% extends "base_app.html" %}
+{% load static %}
+
+{% block content %}
+<div class="stack">
+  <form class="card" id="ask" method="post" action="{% url 'ask_question' %}">
+    {% csrf_token %}
+    <h2>Ask a question</h2>
+    <div class="two">
+      <div class="fld">
+        <label for="cat">Topic</label>
+        <select id="cat" name="cat">
+          {% for key, label in question_categories.items %}
+          <option value="{{ key }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="fld">
+        <label for="ti">Question</label>
+        <input id="ti" name="title" type="text" required maxlength="200" placeholder="What do you want to know?">
+      </div>
+    </div>
+    <div class="fld">
+      <label for="bd">Details</label>
+      <textarea id="bd" name="body" rows="3" required maxlength="2000"></textarea>
+    </div>
+    <label class="chk"><input type="checkbox" name="anon"> Post anonymously</label>
+    <button class="btn pri" type="submit">Post question</button>
+    <p class="hint" id="posted" role="status"></p>
+  </form>
+
+  <div class="stack" id="qs">
+    {% for q in questions %}
+    <article class="card q" data-question-id="{{ q.id }}">
+      <p class="lbl">{{ q.cat_label }} · {{ q.ago }}</p>
+      <h2>{{ q.title }}</h2>
+      <p class="mu">{{ q.body }}</p>
+      <p class="by">{{ q.by }} · {{ q.answers|length }} {% if q.answers|length == 1 %}answer{% else %}answers{% endif %}</p>
+      {% for a in q.answers %}
+      <div class="ans">
+        <div class="ah">
+          <b>{{ a.by }}</b>
+          <span class="mu">{{ a.role }}</span>
+          {% if a.badge %}<span class="vb">{{ a.badge }}</span>{% endif %}
+        </div>
+        <p>{{ a.text }}</p>
+        <form method="post" action="{% url 'toggle_helpful' a.id %}" class="hf-form" style="display:inline">
+          {% csrf_token %}
+          <button class="chip" type="submit" data-helpful-url="{% url 'toggle_helpful' a.id %}" aria-pressed="{% if a.voted %}true{% else %}false{% endif %}">Helpful · {{ a.helpful }}</button>
+        </form>
+      </div>
+      {% endfor %}
+      <details class="wa">
+        <summary class="btn">Write an answer</summary>
+        <form method="post" action="{% url 'post_answer' q.id %}" data-a="{{ q.id }}">
+          {% csrf_token %}
+          <label for="a{{ q.id }}">Your answer</label>
+          <textarea id="a{{ q.id }}" name="t" required rows="3" maxlength="2000"></textarea>
+          <button class="btn pri" type="submit">Post answer</button>
+        </form>
+      </details>
+    </article>
+    {% endfor %}
+  </div>
+</div>
+<p class="note">Freshers can ask anonymously. Answers from 2nd–4th year students carry a Senior guide badge.</p>
+{% endblock %}
+
+{% block page_scripts %}
+<script src="{% static 'js/community.js' %}"></script>
+{% endblock %}

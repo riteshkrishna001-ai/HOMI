@@ -1,0 +1,30 @@
+{% extends "base_app.html" %}
+{% load static %}
+
+{% block content %}
+<div class="stack cols" id="pp">
+  {% for m in matches %}
+  <article class="card">
+    <div class="pp">
+      <span class="av" aria-hidden="true">{{ m.initials }}</span>
+      <div>
+        <h2>{{ m.name }}</h2>
+        <p>{{ m.year_ordinal }} year · {{ m.department_name }} · {{ m.hometown }}</p>
+      </div>
+      <div class="sc">{{ m.score }}%<small>match</small></div>
+      <div class="why">
+        <p>{% if m.reasons %}{{ m.reasons|join:" · " }}{% else %}Add goals and a hometown in your profile for better matches.{% endif %}</p>
+        <a class="btn sm" href="{% url 'messages' %}?to={{ m.user_id }}">Say hi</a>
+      </div>
+    </div>
+  </article>
+  {% empty %}
+  <article class="card"><p class="mu">No other students have registered yet. Check back soon as your batchmates join.</p></article>
+  {% endfor %}
+</div>
+<p class="note">Matches use department, year, hometown and shared goals.</p>
+{% endblock %}
+
+{% block page_scripts %}
+<script src="{% static 'js/friends.js' %}"></script>
+{% endblock %}
