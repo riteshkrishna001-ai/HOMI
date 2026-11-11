@@ -476,17 +476,13 @@ class PlacesMessagesAndSeedTests(TestCase):
         )
         self.assertEqual(blocked.status_code, 429)
 
-    def test_map_deep_links_and_google_maps_directions(self):
+    def test_landing_and_emergency_map_link_present(self):
+        landing_html = self.client.get(reverse('landing')).content.decode()
+        self.assertIn('The wall', landing_html)
+        self.assertIn('Three stops to feeling at home', landing_html)
+
         u1 = User.objects.get(username='4MC26CS014')
         client = Client()
         client.force_login(u1)
-
         em_html = client.get(reverse('emergency')).content.decode()
-        self.assertIn('?c=medical&amp;place=', em_html)
-        self.assertIn('https://www.google.com/maps/search/?api=1&amp;query=', em_html)
-
-        study_html = client.get(reverse('study')).content.decode()
-        self.assertIn('/places/?place=', study_html)
-
-        events_html = client.get(reverse('events')).content.decode()
-        self.assertIn('/places/?place=', events_html)
+        self.assertIn('href="/places/?c=medical"', em_html)

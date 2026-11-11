@@ -9,7 +9,7 @@
       <div>
         <p class="lbl">{{ e.when }}</p>
         <h2>{{ e.title }}</h2>
-        <p>{% if e.map_url %}<a href="{{ e.map_url }}" style="text-decoration:underline;text-underline-offset:3px">{{ e.where }}</a>{% else %}{{ e.where }}{% endif %} · <span class="ec">{{ e.count }}</span> going</p>
+        <p>{{ e.where }} · <span class="ec">{{ e.count }}</span> going</p>
       </div>
       <form method="post" action="{% url 'toggle_event_rsvp' e.id %}" class="ev-form">
         {% csrf_token %}

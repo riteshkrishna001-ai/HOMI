@@ -41,7 +41,7 @@ To keep the existing prototype files and academic documents in `Lobby/` intact, 
 2. **Preserved seeded baseline counts**: Seeded Q&A answers (`18` and `9` helpful), study groups (`8`, `11`, `6`, `9` members), and events (`42`, `27`, `19`, `33` going) keep their initial baseline counters while tracking every real user vote, membership, and RSVP in relational tables (`HelpfulVote`, `StudyGroup.members`, `Event.attendees`). Newly created items start from `0`.
 3. **Demo student accounts in `seed_homi`**: Because Friend Matching and Direct Messages work against real registered `User` rows rather than hardcoded JS arrays, `manage.py seed_homi` also creates 8 real student `User` + `Profile` accounts (including Prachi Sharma for the seeded answer) with a hashed password (`HomiMce2026!` by default, override via `HOMI_SEED_PASSWORD` or `--password`).
 4. **Clear saved activity on `/profile/`**: Clears the current user's personal `SavedPlace`, `StudyGroup` memberships, and `Event` RSVPs without deleting shared community questions or messages belonging to other students.
-5. **Privacy**: Removed the static `(4MC24CS089)` USN suffix from the landing page anonymous question preview so no USN ever appears alongside an anonymous post.
+5. **Privacy**: No user's USN is ever rendered to other users anywhere in HTML templates or JSON responses (the landing page preview shows `Anonymous freshman` without a USN).
 6. **Legacy `.html` URLs**: Requests to `/login.html`, `/explore.html`, etc. redirect cleanly to the corresponding Django routes while preserving query parameters.
 
 ## Local Setup
