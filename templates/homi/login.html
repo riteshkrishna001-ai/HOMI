@@ -93,6 +93,6 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{% static 'js/common.js' %}"></script>
-<script src="{% static 'js/login.js' %}"></script>
+<script src="{% static 'js/common.js' %}?v={{ asset_version }}"></script>
+<script src="{% static 'js/login.js' %}?v={{ asset_version }}"></script>
 {% endblock %}

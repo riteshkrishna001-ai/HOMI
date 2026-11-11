@@ -4,9 +4,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (logoutForm && 'caches' in window) {
     logoutForm.addEventListener('submit', () => {
-      caches.open('homi-shell-v1').then((cache) => {
-        cache.delete('/emergency/');
-      }).catch(() => {});
+      caches.keys().then((keys) =>
+        Promise.all(
+          keys
+            .filter((k) => k.startsWith('homi-shell-'))
+            .map((k) => caches.open(k).then((c) => c.delete('/emergency/')))
+        )
+      ).catch(() => {});
     });
   }
 });

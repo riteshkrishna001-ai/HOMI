@@ -1,8 +1,8 @@
-{% load static %}const CACHE_NAME = 'homi-shell-v1';
+{% load static %}const CACHE_NAME = 'homi-shell-{{ asset_version }}';
 const SHELL_URLS = [
-  '{% static "app.css" %}',
-  '{% static "js/common.js" %}',
-  '{% static "js/emergency.js" %}',
+  '{% static "app.css" %}?v={{ asset_version }}',
+  '{% static "js/common.js" %}?v={{ asset_version }}',
+  '{% static "js/emergency.js" %}?v={{ asset_version }}',
   '/offline-emergency/',
   '/api/emergency/',
 ];
@@ -59,17 +59,15 @@ self.addEventListener('fetch', (event) => {
 
   if (url.pathname.startsWith('/static/')) {
     event.respondWith(
-      caches.match(request).then(
-        (cached) =>
-          cached ||
-          fetch(request).then((response) => {
-            if (response.ok) {
-              const copy = response.clone();
-              caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-            }
-            return response;
-          })
-      )
+      fetch(request)
+        .then((response) => {
+          if (response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match(request, { ignoreSearch: true }))
     );
   }
 });

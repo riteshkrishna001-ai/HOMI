@@ -14,6 +14,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 
+from .context_processors import _compute_asset_version
 from .forms import (
     AnswerForm,
     LoginForm,
@@ -854,6 +855,11 @@ def legacy_html_redirect(request, page: str):
 
 @require_GET
 def service_worker(request):
-    response = render(request, 'sw.js', content_type='application/javascript')
+    response = render(
+        request,
+        'sw.js',
+        {'asset_version': _compute_asset_version()},
+        content_type='application/javascript',
+    )
     response['Cache-Control'] = 'no-cache, no-store, must-revalidate'
     return response
