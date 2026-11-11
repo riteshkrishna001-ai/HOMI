@@ -10,7 +10,7 @@
         <div>
           <p class="lbl">{{ g.subject }}</p>
           <h2>{{ g.title }}</h2>
-          <p>{{ g.when }} · {{ g.where }} · <span class="gc">{{ g.count }} {% if g.count == 1 %}member{% else %}members{% endif %}</span></p>
+          <p>{{ g.when }} · {% if g.map_url %}<a href="{{ g.map_url }}" style="text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px">{{ g.where }}</a>{% else %}{{ g.where }}{% endif %} · <span class="gc">{{ g.count }} {% if g.count == 1 %}member{% else %}members{% endif %}</span></p>
         </div>
         <form method="post" action="{% url 'toggle_study_group' g.id %}" class="sg-form">
           {% csrf_token %}

@@ -30,5 +30,5 @@
 {{ places_data|json_script:"places-data" }}
 {{ saved_ids|json_script:"saved-ids-data" }}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="{% static 'js/places.js' %}"></script>
+<script src="{% static 'js/places.js' %}?v={{ asset_version }}"></script>
 {% endblock %}

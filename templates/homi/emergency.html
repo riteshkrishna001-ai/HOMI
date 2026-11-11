@@ -27,6 +27,13 @@
         </div>
         <div class="rd">
           <p class="tx" style="border:0;padding:0;margin:0"><b>Good to know</b>{{ place.tip }}</p>
+          <p class="ct">
+            <span>{{ place.contact }}</span>
+            <span class="acts">
+              <a class="btn sm" href="{% url 'places' %}?c=medical&amp;place={{ place.id }}">Show on map</a>
+              <a class="btn sm" href="{{ place.google_maps_url }}" target="_blank" rel="noopener noreferrer">Directions</a>
+            </span>
+          </p>
         </div>
       </li>
       {% endfor %}
@@ -38,5 +45,5 @@
 {% endblock %}
 
 {% block page_scripts %}
-<script src="{% static 'js/emergency.js' %}"></script>
+<script src="{% static 'js/emergency.js' %}?v={{ asset_version }}"></script>
 {% endblock %}

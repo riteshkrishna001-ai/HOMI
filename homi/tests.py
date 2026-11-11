@@ -480,9 +480,23 @@ class PlacesMessagesAndSeedTests(TestCase):
         landing_html = self.client.get(reverse('landing')).content.decode()
         self.assertIn('The wall', landing_html)
         self.assertIn('Three stops to feeling at home', landing_html)
+        self.assertIn('https://www.google.com/maps/search/?api=1', landing_html)
 
         u1 = User.objects.get(username='4MC26CS014')
         client = Client()
         client.force_login(u1)
+
         em_html = client.get(reverse('emergency')).content.decode()
         self.assertIn('href="/places/?c=medical"', em_html)
+        self.assertIn('?c=medical&amp;place=', em_html)
+        self.assertIn('https://www.google.com/maps/search/?api=1&amp;query=', em_html)
+
+        off_html = client.get(reverse('offline_emergency')).content.decode()
+        self.assertIn('?c=medical&amp;place=', off_html)
+        self.assertIn('https://www.google.com/maps/search/?api=1&amp;query=', off_html)
+
+        study_html = client.get(reverse('study')).content.decode()
+        self.assertIn('/places/?place=', study_html)
+
+        events_html = client.get(reverse('events')).content.decode()
+        self.assertIn('/places/?place=', events_html)

@@ -40,10 +40,18 @@
             </div>
             <div class="rd">
               <p class="tx" style="border:0;padding:0;margin:0"><b>Good to know</b>{{ place.tip }}</p>
+              <p class="ct">
+                <span>{{ place.contact }}</span>
+                <span class="acts">
+                  <a class="btn sm" href="{% url 'places' %}?c=medical&amp;place={{ place.id }}">Show on map</a>
+                  <a class="btn sm" href="{{ place.google_maps_url }}" target="_blank" rel="noopener noreferrer">Directions</a>
+                </span>
+              </p>
             </div>
           </li>
           {% endfor %}
         </ul>
+        <p style="padding:0 24px 20px"><a class="btn sm" href="{% url 'places' %}?c=medical">See them on the map</a></p>
       </section>
     </div>
     <p class="note" id="offline-note" role="status">Available offline with cached emergency numbers and 24/7 medical contacts.</p>
@@ -53,6 +61,6 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{% static 'js/common.js' %}"></script>
-<script src="{% static 'js/emergency.js' %}"></script>
+<script src="{% static 'js/common.js' %}?v={{ asset_version }}"></script>
+<script src="{% static 'js/emergency.js' %}?v={{ asset_version }}"></script>
 {% endblock %}

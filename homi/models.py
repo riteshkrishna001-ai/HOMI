@@ -83,6 +83,10 @@ class Place(models.Model):
     def category_label(self) -> str:
         return PLACE_CATEGORY_META.get(self.category, ('?', 'Place'))[1]
 
+    @property
+    def google_maps_url(self) -> str:
+        return f'https://www.google.com/maps/search/?api=1&query={self.latitude},{self.longitude}'
+
     def to_dict(self) -> dict:
         return {
             'id': self.id,
@@ -95,6 +99,7 @@ class Place(models.Model):
             'contact': self.contact,
             'lat': self.latitude,
             'lng': self.longitude,
+            'maps_url': self.google_maps_url,
         }
 
 
