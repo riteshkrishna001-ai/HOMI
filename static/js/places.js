@@ -127,10 +127,23 @@ document.addEventListener('DOMContentLoaded', () => {
     map = L.map('map', { scrollWheelZoom: false }).setView([13.0072, 76.0963], 15);
     layer = L.layerGroup().addTo(map);
     map.on('focus', () => map.scrollWheelZoom.enable()).on('blur', () => map.scrollWheelZoom.disable());
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    const isLocalFile = location.protocol === 'file:' || !location.origin || location.origin === 'null';
+    const primaryTileUrl = isLocalFile
+      ? 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png'
+      : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+    const tileLayer = L.tileLayer(primaryTileUrl, {
       maxZoom: 19,
-      attribution: '© OpenStreetMap contributors',
+      attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors',
     }).addTo(map);
+    tileLayer.on('tileerror', (error) => {
+      if (error && error.tile && !error.tile.dataset.fallback) {
+        error.tile.dataset.fallback = '1';
+        const coords = error.coords;
+        if (coords) {
+          error.tile.src = `https://a.basemaps.cartocdn.com/rastertiles/voyager/${coords.z}/${coords.x}/${coords.y}.png`;
+        }
+      }
+    });
     L.marker([13.0072, 76.0963], {
       icon: L.divIcon({
         className: '',

@@ -1,5 +1,6 @@
 {% load static %}<meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="{{ theme_color|default:'#efe9dc' }}">
 {% if not is_public_landing %}<meta name="robots" content="noindex">{% endif %}
 <meta name="csrf-token" content="{{ csrf_token }}">
