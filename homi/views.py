@@ -4,7 +4,8 @@ from urllib.parse import urlencode
 from django.contrib.auth import authenticate, login as auth_login, logout as auth_logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
-from django.db import IntegrityError
+from django.core.exceptions import PermissionDenied
+from django.db import DatabaseError, IntegrityError, connection
 from django.db.models import Count, Prefetch, Q
 from django.http import HttpResponse, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -16,6 +17,8 @@ from django.views.decorators.http import require_GET, require_POST
 
 from .context_processors import _compute_asset_version
 from .forms import (
+    AdminEventForm,
+    AdminPlaceForm,
     AnswerForm,
     LoginForm,
     MessageForm,
@@ -900,3 +903,264 @@ def service_worker(request):
     )
     response['Cache-Control'] = 'no-cache, no-store, must-revalidate'
     return response
+
+
+@never_cache
+@require_GET
+def healthz(request):
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute('SELECT 1')
+            cursor.fetchone()
+        return JsonResponse({'status': 'ok', 'database': 'ok'})
+    except DatabaseError:
+        return JsonResponse({'status': 'error', 'database': 'unavailable'}, status=503)
+
+
+@require_GET
+def robots_txt(request):
+    lines = [
+        'User-agent: *',
+        'Allow: /',
+        'Disallow: /admin/',
+        'Disallow: /api/',
+    ]
+    return HttpResponse('\n'.join(lines) + '\n', content_type='text/plain; charset=utf-8')
+
+
+@require_GET
+def manifest_view(request):
+    icon_svg = (
+        "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E"
+        "%3Crect width='192' height='192' fill='%23bd2a17'/%3E"
+        "%3Ctext x='96' y='136' font-size='124' font-weight='900' text-anchor='middle' "
+        "fill='white' font-family='Arial Black,sans-serif'%3EH%3C/text%3E%3C/svg%3E"
+    )
+    payload = {
+        'name': 'Homi · MCE Hassan',
+        'short_name': 'Homi',
+        'description': 'Verified peer network, campus map, and offline emergency directory for MCE Hassan students.',
+        'start_url': '/explore/',
+        'scope': '/',
+        'display': 'standalone',
+        'background_color': '#efe9dc',
+        'theme_color': '#efe9dc',
+        'icons': [
+            {
+                'src': icon_svg,
+                'sizes': 'any',
+                'type': 'image/svg+xml',
+                'purpose': 'any',
+            }
+        ],
+    }
+    return HttpResponse(
+        json.dumps(payload),
+        content_type='application/manifest+json; charset=utf-8',
+    )
+
+
+@require_GET
+def favicon_view(request):
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">'
+        '<rect width="32" height="32" fill="#bd2a17"/>'
+        '<text x="16" y="24" font-size="22" font-weight="900" text-anchor="middle" '
+        'fill="white" font-family="Arial Black,sans-serif">H</text></svg>'
+    )
+    response = HttpResponse(svg, content_type='image/svg+xml')
+    response['Cache-Control'] = 'public, max-age=86400'
+    return response
+
+
+def error_400(request, exception=None):
+    return render(request, '400.html', status=400)
+
+
+def error_403(request, exception=None):
+    return render(request, '403.html', status=403)
+
+
+def error_403_csrf(request, reason=''):
+    return render(request, '403_csrf.html', status=403)
+
+
+def error_404(request, exception=None):
+    return render(request, '404.html', status=404)
+
+
+def error_500(request):
+    return render(request, '500.html', status=500)
+
+
+ADMIN_NOTICE_MESSAGES = {
+    'place_added': 'Place added to the verified campus directory.',
+    'place_deleted': 'Place removed from the directory.',
+    'place_error': 'Please fill in all place fields with valid coordinates.',
+    'question_deleted': 'Question removed from community Q&A.',
+    'answer_deleted': 'Answer removed from community Q&A.',
+    'event_added': 'Campus event created.',
+    'event_deleted': 'Campus event removed.',
+    'event_error': 'Please fill in all campus event fields.',
+    'group_deleted': 'Study group removed.',
+    'user_updated': 'Student account access updated.',
+    'self_guard': 'You cannot suspend or demote your own active admin account.',
+}
+
+
+def _require_staff(request):
+    if not request.user.is_staff:
+        raise PermissionDenied
+
+
+@login_required
+def admin_dashboard(request):
+    _require_staff(request)
+    me_profile = _get_or_create_profile(request.user)
+    notice = ADMIN_NOTICE_MESSAGES.get(request.GET.get('msg', ''), '')
+
+    profiles = Profile.objects.select_related('user').order_by('-user__is_staff', 'full_name')
+    places = Place.objects.all()
+    questions = Question.objects.select_related('author__profile').prefetch_related('answers__author__profile').all()
+    study_groups = StudyGroup.objects.all()
+    events_qs = Event.objects.all()
+
+    return render(
+        request,
+        'homi/admin_control.html',
+        {
+            'page_title': 'Admin controls',
+            'active_nav': '',
+            'show_back': True,
+            'profile': me_profile,
+            'notice': notice,
+            'place_categories': [(k, v[1]) for k, v in PLACE_CATEGORY_META.items()],
+            'stats': {
+                'users': profiles.count(),
+                'active_users': sum(1 for p in profiles if p.user.is_active),
+                'staff_users': sum(1 for p in profiles if p.user.is_staff),
+                'places': places.count(),
+                'questions': questions.count(),
+                'answers': Answer.objects.count(),
+                'groups': study_groups.count(),
+                'events': events_qs.count(),
+                'messages': DirectMessage.objects.count(),
+            },
+            'profiles': profiles,
+            'places': places,
+            'questions': questions,
+            'study_groups': study_groups,
+            'events': events_qs,
+        },
+    )
+
+
+@login_required
+@require_POST
+def admin_create_place(request):
+    _require_staff(request)
+    form = AdminPlaceForm(request.POST)
+    if not form.is_valid():
+        return redirect(f"{reverse('admin_control')}?msg=place_error")
+    next_order = (Place.objects.order_by('-sort_order').values_list('sort_order', flat=True).first() or 0) + 1
+    Place.objects.create(
+        category=form.cleaned_data['category'],
+        title=form.cleaned_data['title'],
+        neighborhood=form.cleaned_data['neighborhood'],
+        tariff=form.cleaned_data['tariff'],
+        description=form.cleaned_data['description'],
+        tip=form.cleaned_data['tip'],
+        contact=form.cleaned_data['contact'],
+        latitude=form.cleaned_data['latitude'],
+        longitude=form.cleaned_data['longitude'],
+        sort_order=next_order,
+    )
+    return redirect(f"{reverse('admin_control')}?msg=place_added")
+
+
+@login_required
+@require_POST
+def admin_delete_place(request, place_id: int):
+    _require_staff(request)
+    place = get_object_or_404(Place, pk=place_id)
+    place.delete()
+    return redirect(f"{reverse('admin_control')}?msg=place_deleted")
+
+
+@login_required
+@require_POST
+def admin_delete_question(request, question_id: int):
+    _require_staff(request)
+    question = get_object_or_404(Question, pk=question_id)
+    question.delete()
+    return redirect(f"{reverse('admin_control')}?msg=question_deleted")
+
+
+@login_required
+@require_POST
+def admin_delete_answer(request, answer_id: int):
+    _require_staff(request)
+    answer = get_object_or_404(Answer, pk=answer_id)
+    answer.delete()
+    return redirect(f"{reverse('admin_control')}?msg=answer_deleted")
+
+
+@login_required
+@require_POST
+def admin_create_event(request):
+    _require_staff(request)
+    form = AdminEventForm(request.POST)
+    if not form.is_valid():
+        return redirect(f"{reverse('admin_control')}?msg=event_error")
+    Event.objects.create(
+        title=form.cleaned_data['title'],
+        when_text=form.cleaned_data['when_text'],
+        where=form.cleaned_data['where'],
+    )
+    return redirect(f"{reverse('admin_control')}?msg=event_added")
+
+
+@login_required
+@require_POST
+def admin_delete_event(request, event_id: int):
+    _require_staff(request)
+    event = get_object_or_404(Event, pk=event_id)
+    event.delete()
+    return redirect(f"{reverse('admin_control')}?msg=event_deleted")
+
+
+@login_required
+@require_POST
+def admin_delete_study_group(request, group_id: int):
+    _require_staff(request)
+    group = get_object_or_404(StudyGroup, pk=group_id)
+    group.delete()
+    return redirect(f"{reverse('admin_control')}?msg=group_deleted")
+
+
+@login_required
+@require_POST
+def admin_toggle_user_active(request, user_id: int):
+    _require_staff(request)
+    target = get_object_or_404(User, pk=user_id)
+    if target.pk == request.user.pk:
+        return redirect(f"{reverse('admin_control')}?msg=self_guard")
+    if target.is_superuser and not request.user.is_superuser:
+        raise PermissionDenied
+    target.is_active = not target.is_active
+    target.save(update_fields=['is_active'])
+    return redirect(f"{reverse('admin_control')}?msg=user_updated")
+
+
+@login_required
+@require_POST
+def admin_toggle_user_staff(request, user_id: int):
+    _require_staff(request)
+    if not request.user.is_superuser:
+        raise PermissionDenied
+    target = get_object_or_404(User, pk=user_id)
+    if target.pk == request.user.pk:
+        return redirect(f"{reverse('admin_control')}?msg=self_guard")
+    target.is_staff = not target.is_staff
+    target.save(update_fields=['is_staff'])
+    return redirect(f"{reverse('admin_control')}?msg=user_updated")

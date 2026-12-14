@@ -500,3 +500,168 @@ class PlacesMessagesAndSeedTests(TestCase):
 
         events_html = client.get(reverse('events')).content.decode()
         self.assertIn('/places/?place=', events_html)
+
+    def test_publish_endpoints_and_seed_preserves_profile_edits(self):
+        health = self.client.get(reverse('healthz'))
+        self.assertEqual(health.status_code, 200)
+        self.assertEqual(health.json(), {'status': 'ok', 'database': 'ok'})
+
+        robots = self.client.get(reverse('robots_txt'))
+        self.assertEqual(robots.status_code, 200)
+        self.assertIn('User-agent: *', robots.content.decode())
+
+        manifest = self.client.get(reverse('manifest'))
+        self.assertEqual(manifest.status_code, 200)
+        self.assertIn('application/manifest+json', manifest['Content-Type'])
+        self.assertEqual(json.loads(manifest.content.decode())['short_name'], 'Homi')
+
+        favicon = self.client.get(reverse('favicon'))
+        self.assertEqual(favicon.status_code, 200)
+
+        missing = self.client.get('/does-not-exist-anywhere/')
+        self.assertEqual(missing.status_code, 404)
+        self.assertIn('Page not found', missing.content.decode())
+
+        from django.test import RequestFactory
+        from homi import views as homi_views
+
+        rf = RequestFactory()
+        for fn, code, snippet in (
+            (homi_views.error_400, 400, '400 · Garbled signal'),
+            (homi_views.error_403, 403, '403 · Pass required'),
+            (homi_views.error_403_csrf, 403, '403 · Form token expired'),
+            (homi_views.error_404, 404, '404 · Off the map'),
+            (homi_views.error_500, 500, '500 · Wire crossed'),
+        ):
+            resp = fn(rf.get('/'))
+            self.assertEqual(resp.status_code, code)
+            self.assertIn(snippet, resp.content.decode())
+
+        # Re-running seed_homi should not overwrite user profile edits
+        u1 = User.objects.get(username='4MC26CS014')
+        u1.profile.hometown = 'Udupi'
+        u1.profile.save(update_fields=['hometown'])
+        call_command('seed_homi')
+        u1.profile.refresh_from_db()
+        self.assertEqual(u1.profile.hometown, 'Udupi')
+
+
+class AdminControlsAndAccessTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        call_command('seed_homi')
+        self.student = User.objects.get(username='4MC26CS014')
+        self.staff_only = User.objects.get(username='4MC25EC021')
+        self.staff_only.is_staff = True
+        self.staff_only.save(update_fields=['is_staff'])
+        self.admin_user = User.objects.get(username='4MC23CS042')
+        self.admin_user.is_staff = True
+        self.admin_user.is_superuser = True
+        self.admin_user.save(update_fields=['is_staff', 'is_superuser'])
+
+    def test_anonymous_and_student_blocked_from_admin_controls(self):
+        anon = Client()
+        r_anon = anon.get(reverse('admin_control'))
+        self.assertEqual(r_anon.status_code, 302)
+        self.assertEqual(r_anon.url, f"{reverse('login')}?next={reverse('admin_control')}")
+
+        student_client = Client()
+        student_client.force_login(self.student)
+        self.assertNotIn('Open campus controls', student_client.get(reverse('profile')).content.decode())
+        self.assertEqual(student_client.get(reverse('admin_control')).status_code, 403)
+        self.assertEqual(
+            student_client.post(reverse('admin_delete_question', args=[Question.objects.first().id])).status_code,
+            403,
+        )
+        self.assertEqual(
+            student_client.post(reverse('admin_toggle_user_active', args=[self.admin_user.id])).status_code,
+            403,
+        )
+
+    def test_staff_and_superuser_moderation_and_access_actions(self):
+        # Staff-only moderator cannot promote users to staff or suspend a superuser
+        staff_client = Client()
+        staff_client.force_login(self.staff_only)
+        self.assertEqual(staff_client.get(reverse('admin_control')).status_code, 200)
+        self.assertEqual(
+            staff_client.post(reverse('admin_toggle_user_staff', args=[self.student.id])).status_code,
+            403,
+        )
+        self.assertEqual(
+            staff_client.post(reverse('admin_toggle_user_active', args=[self.admin_user.id])).status_code,
+            403,
+        )
+
+        admin_client = Client()
+        admin_client.force_login(self.admin_user)
+        profile_html = admin_client.get(reverse('profile')).content.decode()
+        self.assertIn('Open campus controls', profile_html)
+        self.assertIn('/admin/', profile_html)
+
+        dash_res = admin_client.get(reverse('admin_control'))
+        self.assertEqual(dash_res.status_code, 200)
+        self.assertIn('Campus controls', dash_res.content.decode())
+
+        # Create and remove a place
+        r_place = admin_client.post(
+            reverse('admin_create_place'),
+            {
+                'category': 'food',
+                'title': 'Admin Test Cafe',
+                'neighborhood': 'Salagame Road',
+                'tariff': '₹60',
+                'description': 'Fresh coffee and snacks.',
+                'tip': 'Great after afternoon labs.',
+                'contact': '08172-000000',
+                'latitude': '13.0081',
+                'longitude': '76.0961',
+            },
+        )
+        self.assertEqual(r_place.status_code, 302)
+        created_place = Place.objects.get(title='Admin Test Cafe')
+        admin_client.post(reverse('admin_delete_place', args=[created_place.id]))
+        self.assertFalse(Place.objects.filter(pk=created_place.pk).exists())
+
+        # Create and remove an event
+        admin_client.post(
+            reverse('admin_create_event'),
+            {'title': 'Admin Hackathon', 'when_text': 'Friday · 4 PM', 'where': 'Auditorium'},
+        )
+        created_event = Event.objects.get(title='Admin Hackathon')
+        admin_client.post(reverse('admin_delete_event', args=[created_event.id]))
+        self.assertFalse(Event.objects.filter(pk=created_event.pk).exists())
+
+        # Suspend and reactivate student account; self-suspension is blocked
+        admin_client.post(reverse('admin_toggle_user_active', args=[self.student.id]))
+        self.student.refresh_from_db()
+        self.assertFalse(self.student.is_active)
+        admin_client.post(reverse('admin_toggle_user_active', args=[self.student.id]))
+        self.student.refresh_from_db()
+        self.assertTrue(self.student.is_active)
+
+        admin_client.post(reverse('admin_toggle_user_active', args=[self.admin_user.id]))
+        self.admin_user.refresh_from_db()
+        self.assertTrue(self.admin_user.is_active)
+
+        # Superuser can grant and revoke staff access
+        admin_client.post(reverse('admin_toggle_user_staff', args=[self.student.id]))
+        self.student.refresh_from_db()
+        self.assertTrue(self.student.is_staff)
+        admin_client.post(reverse('admin_toggle_user_staff', args=[self.student.id]))
+        self.student.refresh_from_db()
+        self.assertFalse(self.student.is_staff)
+
+        # Moderate Q&A
+        q = Question.objects.first()
+        a = q.answers.first()
+        admin_client.post(reverse('admin_delete_answer', args=[a.id]))
+        self.assertFalse(Answer.objects.filter(pk=a.pk).exists())
+        admin_client.post(reverse('admin_delete_question', args=[q.id]))
+        self.assertFalse(Question.objects.filter(pk=q.pk).exists())
+
+    def test_create_homi_admin_command(self):
+        call_command('create_homi_admin', usn='4MC24AI010', password='AdminStrongPassword1!', name='Lead Admin')
+        user = User.objects.get(username='4MC24AI010')
+        self.assertTrue(user.is_staff)
+        self.assertTrue(user.is_superuser)
+        self.assertEqual(user.profile.department_code, 'AI')

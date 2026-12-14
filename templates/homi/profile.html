@@ -46,9 +46,21 @@
       <button class="btn" type="submit" id="out">Log out</button>
     </form>
   </div>
+
+  {% if request.user.is_staff %}
+  <section class="card">
+    <p class="lbl">Staff access</p>
+    <h2>Admin controls</h2>
+    <p class="mu" style="margin-bottom:16px">Moderate Q&amp;A, add campus places or events, and manage student accounts.</p>
+    <div style="display:flex;flex-wrap:wrap;gap:12px">
+      <a class="btn pri" href="{% url 'admin_control' %}">Open campus controls</a>
+      <a class="btn" href="/admin/">Django admin</a>
+    </div>
+  </section>
+  {% endif %}
 </div>
 {% endblock %}
 
 {% block page_scripts %}
-<script src="{% static 'js/profile.js' %}"></script>
+<script src="{% static 'js/profile.js' %}?v={{ asset_version }}"></script>
 {% endblock %}

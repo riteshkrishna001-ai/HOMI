@@ -85,13 +85,21 @@ See `.env.example`:
 | `DJANGO_SECURE_COOKIES` | Set `SESSION_COOKIE_SECURE` & `CSRF_COOKIE_SECURE` (`True` in production) | `False` |
 | `HOMI_SEED_PASSWORD` | Optional password used when seeding demo student accounts | `HomiMce2026!` |
 
-## Seeding Data
+## Seeding Data & Admin Access
 
 ```bash
 python manage.py seed_homi
 ```
 
-The command is idempotent and can be run repeatedly without duplicating places, questions, groups, events, or users.
+The command is idempotent and can be run repeatedly without duplicating places, questions, groups, events, or users (existing student profile edits are preserved).
+
+To create or promote a staff administrator (granting access to `/control/` and `/admin/`):
+
+```bash
+python manage.py create_homi_admin --usn 4MC23CS042 --password "ChooseAStrongPassword!" --name "Campus Admin"
+```
+
+Or in production (e.g. Render), set optional `HOMI_ADMIN_USN` and `HOMI_ADMIN_PASSWORD` environment variables before `seed_homi` runs. Staff controls appear automatically on `/profile/` for staff accounts (`is_staff=True`) and return `403` for non-staff students.
 
 ## Running Automated Tests
 
@@ -101,27 +109,49 @@ Run tests from inside `homi-website/`:
 python manage.py test -v 2
 ```
 
-## Deploying to Render
+## Publishing / Deploying to Production
 
-This repository includes `Procfile`, `render.yaml`, `gunicorn`, `whitenoise`, and `dj-database-url` with PostgreSQL support.
+This repository includes `render.yaml`, `Procfile`, `Dockerfile`, `gunicorn`, `whitenoise`, `dj-database-url` (PostgreSQL), `/healthz/`, `/robots.txt`, `/manifest.webmanifest`, `/favicon.ico`, and custom `404`/`500` templates.
 
-### Option A: One-click Blueprint (`render.yaml`)
+### Option A: One-Click Blueprint on Render (Recommended)
 
-1. Push the `homi-website/` folder to a GitHub repository.
-2. In the Render Dashboard, choose **New + -> Blueprint** and select your repository.
-3. Render reads `render.yaml`, provisions the `homi-db` PostgreSQL database and `homi-mce` web service, generates `DJANGO_SECRET_KEY`, runs migrations, seeds data, runs `collectstatic`, and starts `gunicorn config.wsgi:application`.
+1. Initialize a GitHub (or GitLab) repository and push the `homi-website/` directory as the repository root:
+   ```bash
+   cd homi-website
+   git remote add origin https://github.com/<your-username>/<your-repo>.git
+   git push -u origin master
+   ```
+2. In the [Render Dashboard](https://dashboard.render.com/), choose **New + -> Blueprint** and select your repository.
+3. Render automatically reads `render.yaml`:
+   - Provisions the `homi-db` PostgreSQL database.
+   - Builds dependencies and runs `collectstatic --noinput`.
+   - Generates a secure `DJANGO_SECRET_KEY`, applies `migrate --noinput` + `seed_homi`, health-checks `/healthz/`, and launches `gunicorn config.wsgi:application`.
 
-### Option B: Manual Render Web Service
+### Option B: Manual Render Web Service or Any PaaS (Railway / Koyeb / Fly.io)
 
-1. Create a PostgreSQL instance on Render and copy its **Internal Database URL**.
-2. Create a Python **Web Service** pointing to your repository:
-   - **Build Command**: `pip install -r requirements.txt && python manage.py migrate --noinput && python manage.py seed_homi && python manage.py collectstatic --noinput`
-   - **Start Command**: `gunicorn config.wsgi:application --bind 0.0.0.0:$PORT`
+1. Provision a PostgreSQL database and copy its connection string (`DATABASE_URL`).
+2. Deploy via `Procfile`, `Dockerfile`, or Python Web Service:
+   - **Build Command**: `pip install -r requirements.txt && python manage.py collectstatic --noinput`
+   - **Start Command**: `python manage.py migrate --noinput && python manage.py seed_homi && gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 60`
+   - **Health Check Path**: `/healthz/`
 3. Set environment variables:
-   - `DJANGO_SECRET_KEY`: generate a secure random value
+   - `DJANGO_SECRET_KEY`: generate a secure random value (50+ characters)
    - `DJANGO_DEBUG`: `False`
-   - `DJANGO_ALLOWED_HOSTS`: `<your-service>.onrender.com`
-   - `DJANGO_CSRF_TRUSTED_ORIGINS`: `https://<your-service>.onrender.com`
+   - `DJANGO_ALLOWED_HOSTS`: `<your-domain>` (Render, Railway, Koyeb, and Fly hostnames are also auto-detected from platform env vars)
+   - `DJANGO_CSRF_TRUSTED_ORIGINS`: `https://<your-domain>`
    - `DJANGO_SECURE_SSL_REDIRECT`: `True`
    - `DJANGO_SECURE_COOKIES`: `True`
-   - `DATABASE_URL`: your Render PostgreSQL URL
+   - `DATABASE_URL`: your PostgreSQL URL
+   - `HOMI_SEED_PASSWORD`: *(optional)* custom password for demo student accounts on first boot
+
+### Option C: Run with Docker
+
+```bash
+docker build -t homi-mce .
+docker run -p 8000:8000 \
+  -e DJANGO_SECRET_KEY="replace-with-random-secret" \
+  -e DJANGO_DEBUG=False \
+  -e DJANGO_ALLOWED_HOSTS="localhost,127.0.0.1" \
+  -e DJANGO_CSRF_TRUSTED_ORIGINS="http://localhost:8000" \
+  homi-mce
+```

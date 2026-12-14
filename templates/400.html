@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+
+{% block title %}Bad request · Homi{% endblock %}
+
+{% block body %}
+{% url 'landing' as home_url %}
+{% url 'explore' as explore_url %}
+{% include "partials/error_card.html" with code="400" tag="Garbled signal" heading="Couldn’t read that" message="That link or form request didn’t match what Homi expected." tip="Head back and try the button or search again." primary_href=home_url primary_label="Back to Homi" secondary_href=explore_url secondary_label="Open explore" %}
+{% endblock %}

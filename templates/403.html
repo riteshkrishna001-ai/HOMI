@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+
+{% block title %}Access restricted · Homi{% endblock %}
+
+{% block body %}
+{% url 'landing' as home_url %}
+{% url 'login' as login_url %}
+{% include "partials/error_card.html" with code="403" tag="Pass required" heading="Restricted page" message="You don’t have permission to open this route with your current session." tip="Make sure you’re signed in with your MCE University Seat Number." primary_href=login_url primary_label="Log in with USN" secondary_href=home_url secondary_label="Back to Homi" %}
+{% endblock %}

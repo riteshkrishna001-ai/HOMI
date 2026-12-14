@@ -36,18 +36,26 @@ if not SECRET_KEY:
         )
 
 ALLOWED_HOSTS = env_list('DJANGO_ALLOWED_HOSTS', '127.0.0.1,localhost')
-render_host = os.environ.get('RENDER_EXTERNAL_HOSTNAME', '').strip()
-if render_host and render_host not in ALLOWED_HOSTS:
-    ALLOWED_HOSTS.append(render_host)
-
 CSRF_TRUSTED_ORIGINS = env_list(
     'DJANGO_CSRF_TRUSTED_ORIGINS',
     'http://127.0.0.1:8000,http://localhost:8000',
 )
-if render_host:
-    render_origin = f'https://{render_host}'
-    if render_origin not in CSRF_TRUSTED_ORIGINS:
-        CSRF_TRUSTED_ORIGINS.append(render_origin)
+for _host in (
+    os.environ.get('RENDER_EXTERNAL_HOSTNAME', '').strip(),
+    os.environ.get('RAILWAY_PUBLIC_DOMAIN', '').strip(),
+    os.environ.get('KOYEB_PUBLIC_DOMAIN', '').strip(),
+    (
+        f"{os.environ.get('FLY_APP_NAME', '').strip()}.fly.dev"
+        if os.environ.get('FLY_APP_NAME', '').strip()
+        else ''
+    ),
+):
+    if _host:
+        if _host not in ALLOWED_HOSTS:
+            ALLOWED_HOSTS.append(_host)
+        _origin = f'https://{_host}'
+        if _origin not in CSRF_TRUSTED_ORIGINS:
+            CSRF_TRUSTED_ORIGINS.append(_origin)
 
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -97,6 +105,7 @@ if DATABASE_URL:
         'default': dj_database_url.parse(
             DATABASE_URL,
             conn_max_age=600,
+            conn_health_checks=True,
             ssl_require=env_bool('DB_SSL_REQUIRE', default=not DEBUG),
         )
     }
@@ -147,6 +156,7 @@ LOGOUT_REDIRECT_URL = '/'
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = 'Lax'
 CSRF_COOKIE_SAMESITE = 'Lax'
+CSRF_FAILURE_VIEW = 'homi.views.error_403_csrf'
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin'
 X_FRAME_OPTIONS = 'DENY'
@@ -154,6 +164,7 @@ SECURE_CROSS_ORIGIN_OPENER_POLICY = 'same-origin'
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
 SECURE_SSL_REDIRECT = env_bool('DJANGO_SECURE_SSL_REDIRECT', default=False)
+SECURE_REDIRECT_EXEMPT = [r'^healthz/?$']
 SECURE_COOKIES = env_bool('DJANGO_SECURE_COOKIES', default=False)
 SESSION_COOKIE_SECURE = SECURE_COOKIES
 CSRF_COOKIE_SECURE = SECURE_COOKIES
@@ -168,4 +179,25 @@ CACHES = {
         'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
         'LOCATION': 'homi-rate-limit-cache',
     }
+}
+
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'handlers': {
+        'console': {
+            'class': 'logging.StreamHandler',
+        },
+    },
+    'root': {
+        'handlers': ['console'],
+        'level': 'INFO',
+    },
+    'loggers': {
+        'django.request': {
+            'handlers': ['console'],
+            'level': 'WARNING',
+            'propagate': False,
+        },
+    },
 }

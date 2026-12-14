@@ -1,0 +1,17 @@
+<a class="skip" href="#main">Skip to main content</a>
+<main class="login" id="main">
+  <div class="card">
+    <a class="brand" href="{% url 'landing' %}"><span class="crest" aria-hidden="true">H</span>Homi</a>
+    <div class="err-head">
+      <p class="lbl">{{ code }} · {{ tag }}</p>
+      <span class="err-stamp" aria-hidden="true">{{ code }}</span>
+    </div>
+    <h1>{{ heading }}</h1>
+    <p>{{ message }}</p>
+    <p class="err-note">{{ tip }}</p>
+    <div class="err-acts">
+      <a class="btn pri" href="{{ primary_href }}">{{ primary_label }}</a>
+      <a class="btn" href="{{ secondary_href }}">{{ secondary_label }}</a>
+    </div>
+  </div>
+</main>

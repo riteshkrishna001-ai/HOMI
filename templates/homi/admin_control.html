@@ -1,0 +1,261 @@
+{% extends "base_app.html" %}
+
+{% block content %}
+<div class="stack">
+  {% if notice %}
+  <p class="card" role="status" style="background:var(--yel);font-weight:700">{{ notice }}</p>
+  {% endif %}
+
+  <section class="card">
+    <div class="ev">
+      <div>
+        <p class="lbl">Staff moderation desk</p>
+        <h2>Campus controls</h2>
+        <p class="mu">Manage verified Hassan places, Q&amp;A posts, events, study groups, and student access.</p>
+      </div>
+      <a class="btn" href="/admin/">Django admin</a>
+    </div>
+  </section>
+
+  <div class="bento">
+    <div class="card">
+      <p class="lbl">Students</p>
+      <p class="val">{{ stats.users }}</p>
+      <p class="hint">{{ stats.active_users }} active · {{ stats.staff_users }} staff</p>
+    </div>
+    <div class="card">
+      <p class="lbl">Places</p>
+      <p class="val">{{ stats.places }}</p>
+      <p class="hint">Verified on map</p>
+    </div>
+    <div class="card">
+      <p class="lbl">Q&amp;A posts</p>
+      <p class="val">{{ stats.questions }}</p>
+      <p class="hint">{{ stats.answers }} answers</p>
+    </div>
+    <div class="card">
+      <p class="lbl">Hub activity</p>
+      <p class="val">{{ stats.events }} / {{ stats.groups }}</p>
+      <p class="hint">Events / study groups</p>
+    </div>
+  </div>
+
+  <section class="card">
+    <div class="ev">
+      <div>
+        <p class="lbl">Student directory &amp; access</p>
+        <h2>Accounts ({{ profiles|length }})</h2>
+      </div>
+    </div>
+    <ul style="list-style:none;padding:0;margin-top:16px">
+      {% for p in profiles %}
+      <li class="item" style="padding:16px 0">
+        <div class="pp">
+          <span class="av" aria-hidden="true">{{ p.initials }}</span>
+          <div>
+            <h2>{{ p.full_name }}</h2>
+            <p class="lbl" style="margin-top:4px">{{ p.usn }} · {{ p.year_ordinal }} year · {{ p.department_name }}</p>
+          </div>
+          <div style="text-align:right">
+            {% if p.user.is_staff %}<span class="vb" style="display:inline-block">Staff{% if p.user.is_superuser %} ★{% endif %}</span>{% endif %}
+            {% if not p.user.is_active %}<span class="vb" style="display:inline-block;margin-left:6px">Suspended</span>{% endif %}
+          </div>
+          {% if p.user_id != request.user.id %}
+          <div class="why">
+            <span class="mu">{{ p.hometown|default:"Hassan" }}</span>
+            <span class="acts">
+              <form method="post" action="{% url 'admin_toggle_user_active' p.user_id %}" style="display:inline">
+                {% csrf_token %}
+                <button class="btn sm" type="submit">{% if p.user.is_active %}Suspend{% else %}Reactivate{% endif %}</button>
+              </form>
+              {% if request.user.is_superuser %}
+              <form method="post" action="{% url 'admin_toggle_user_staff' p.user_id %}" style="display:inline">
+                {% csrf_token %}
+                <button class="btn sm" type="submit">{% if p.user.is_staff %}Revoke staff{% else %}Make staff{% endif %}</button>
+              </form>
+              {% endif %}
+            </span>
+          </div>
+          {% endif %}
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <section class="card">
+    <p class="lbl">Campus map directory</p>
+    <h2>Places ({{ places|length }})</h2>
+    <details style="margin-bottom:20px">
+      <summary class="btn">Add verified place</summary>
+      <form method="post" action="{% url 'admin_create_place' %}">
+        {% csrf_token %}
+        <div class="two">
+          <div class="fld">
+            <label for="pl-cat">Category</label>
+            <select id="pl-cat" name="category">
+              {% for key, label in place_categories %}
+              <option value="{{ key }}">{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="fld">
+            <label for="pl-title">Place name</label>
+            <input id="pl-title" name="title" type="text" required maxlength="150">
+          </div>
+        </div>
+        <div class="two">
+          <div class="fld">
+            <label for="pl-area">Neighborhood</label>
+            <input id="pl-area" name="neighborhood" type="text" required maxlength="150">
+          </div>
+          <div class="fld">
+            <label for="pl-tariff">Tariff / rates</label>
+            <input id="pl-tariff" name="tariff" type="text" required maxlength="100">
+          </div>
+        </div>
+        <div class="two">
+          <div class="fld">
+            <label for="pl-contact">Contact</label>
+            <input id="pl-contact" name="contact" type="text" required maxlength="80">
+          </div>
+          <div class="two">
+            <div class="fld">
+              <label for="pl-lat">Latitude</label>
+              <input id="pl-lat" name="latitude" type="text" required placeholder="13.0072">
+            </div>
+            <div class="fld">
+              <label for="pl-lng">Longitude</label>
+              <input id="pl-lng" name="longitude" type="text" required placeholder="76.0963">
+            </div>
+          </div>
+        </div>
+        <div class="fld">
+          <label for="pl-desc">Description</label>
+          <textarea id="pl-desc" name="description" rows="2" required maxlength="1000"></textarea>
+        </div>
+        <div class="fld">
+          <label for="pl-tip">Senior insider tip</label>
+          <textarea id="pl-tip" name="tip" rows="2" required maxlength="1000"></textarea>
+        </div>
+        <button class="btn pri" type="submit">Save place</button>
+      </form>
+    </details>
+
+    <ul style="list-style:none;padding:0">
+      {% for pl in places %}
+      <li class="item" style="padding:14px 0">
+        <div class="ev">
+          <div>
+            <p class="lbl">{{ pl.category_label }} · {{ pl.tariff }}</p>
+            <h3>{{ pl.title }}</h3>
+            <p class="mu">{{ pl.neighborhood }}</p>
+          </div>
+          <form method="post" action="{% url 'admin_delete_place' pl.id %}">
+            {% csrf_token %}
+            <button class="btn sm" type="submit">Remove</button>
+          </form>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <section class="card">
+    <p class="lbl">Community moderation</p>
+    <h2>Questions &amp; answers ({{ questions|length }})</h2>
+    <ul style="list-style:none;padding:0">
+      {% for q in questions %}
+      <li class="item" style="padding:16px 0">
+        <div class="ev">
+          <div>
+            <p class="lbl">{{ q.category_label }} · Posted by {{ q.display_author }}</p>
+            <h3>{{ q.title }}</h3>
+            <p class="mu">{{ q.body }}</p>
+          </div>
+          <form method="post" action="{% url 'admin_delete_question' q.id %}">
+            {% csrf_token %}
+            <button class="btn sm" type="submit">Delete question</button>
+          </form>
+        </div>
+        {% for a in q.answers.all %}
+        <div class="ans" style="margin-top:12px;padding-top:12px">
+          <div class="ev">
+            <div>
+              <p class="lbl" style="color:var(--ink)">{{ a.author_name }} · {{ a.author_role }}</p>
+              <p>{{ a.body }}</p>
+            </div>
+            <form method="post" action="{% url 'admin_delete_answer' a.id %}">
+              {% csrf_token %}
+              <button class="btn sm" type="submit">Delete answer</button>
+            </form>
+          </div>
+        </div>
+        {% endfor %}
+      </li>
+      {% empty %}
+      <li class="empty"><p class="mu">No questions in community yet.</p></li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <section class="card">
+    <p class="lbl">Events &amp; study groups</p>
+    <h2>Campus calendar</h2>
+    <details style="margin-bottom:20px">
+      <summary class="btn">Add campus event</summary>
+      <form method="post" action="{% url 'admin_create_event' %}">
+        {% csrf_token %}
+        <div class="fld">
+          <label for="ev-title">Event title</label>
+          <input id="ev-title" name="title" type="text" required maxlength="150">
+        </div>
+        <div class="two">
+          <div class="fld">
+            <label for="ev-when">When</label>
+            <input id="ev-when" name="when_text" type="text" required maxlength="120" placeholder="Saturday · 10:00 AM">
+          </div>
+          <div class="fld">
+            <label for="ev-where">Where</label>
+            <input id="ev-where" name="where" type="text" required maxlength="150" placeholder="MCE main gate">
+          </div>
+        </div>
+        <button class="btn pri" type="submit">Create event</button>
+      </form>
+    </details>
+
+    <ul style="list-style:none;padding:0">
+      {% for e in events %}
+      <li class="item" style="padding:14px 0">
+        <div class="ev">
+          <div>
+            <p class="lbl">Event · {{ e.when_text }}</p>
+            <h3>{{ e.title }}</h3>
+            <p class="mu">{{ e.where }} · {{ e.rsvp_count }} going</p>
+          </div>
+          <form method="post" action="{% url 'admin_delete_event' e.id %}">
+            {% csrf_token %}
+            <button class="btn sm" type="submit">Delete event</button>
+          </form>
+        </div>
+      </li>
+      {% endfor %}
+      {% for g in study_groups %}
+      <li class="item" style="padding:14px 0">
+        <div class="ev">
+          <div>
+            <p class="lbl">Study group · {{ g.subject }}</p>
+            <h3>{{ g.title }}</h3>
+            <p class="mu">{{ g.when_text }} · {{ g.where }} · {{ g.member_count }} members</p>
+          </div>
+          <form method="post" action="{% url 'admin_delete_study_group' g.id %}">
+            {% csrf_token %}
+            <button class="btn sm" type="submit">Delete group</button>
+          </form>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+</div>
+{% endblock %}

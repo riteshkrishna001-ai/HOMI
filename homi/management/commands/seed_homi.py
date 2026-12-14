@@ -320,7 +320,7 @@ class Command(BaseCommand):
             if created:
                 user.set_password(seed_password)
                 user.save()
-            Profile.objects.update_or_create(
+            Profile.objects.get_or_create(
                 user=user,
                 defaults={
                     'usn': info['usn'],
@@ -383,16 +383,44 @@ class Command(BaseCommand):
             )
 
         for entry in STUDY_GROUPS_DATA:
-            StudyGroup.objects.update_or_create(
+            StudyGroup.objects.get_or_create(
                 title=entry['title'],
                 defaults=entry,
             )
 
         for entry in EVENTS_DATA:
-            Event.objects.update_or_create(
+            Event.objects.get_or_create(
                 title=entry['title'],
                 defaults=entry,
             )
+
+        admin_usn = os.environ.get('HOMI_ADMIN_USN', '').strip().upper()
+        if admin_usn:
+            admin_info = derive_usn_info(admin_usn)
+            if admin_info:
+                admin_pw = os.environ.get('HOMI_ADMIN_PASSWORD', '').strip()
+                admin_user = User.objects.filter(username=admin_info['usn']).first()
+                if admin_user is None and admin_pw:
+                    admin_user = User.objects.create_user(
+                        username=admin_info['usn'],
+                        password=admin_pw,
+                        first_name='Homi',
+                    )
+                if admin_user is not None:
+                    admin_user.is_staff = True
+                    admin_user.is_superuser = True
+                    admin_user.is_active = True
+                    admin_user.save(update_fields=['is_staff', 'is_superuser', 'is_active'])
+                    Profile.objects.get_or_create(
+                        user=admin_user,
+                        defaults={
+                            'usn': admin_info['usn'],
+                            'full_name': 'Homi Admin',
+                            'department_code': admin_info['code'],
+                            'hometown': 'Hassan',
+                            'goals': [],
+                        },
+                    )
 
         self.stdout.write(
             self.style.SUCCESS(

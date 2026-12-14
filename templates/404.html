@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+
+{% block title %}Page not found · Homi{% endblock %}
+
+{% block body %}
+{% url 'landing' as home_url %}
+{% url 'places' as places_url %}
+{% include "partials/error_card.html" with code="404" tag="Off the map" heading="Page not found" message="That route isn’t pinned anywhere on our MCE Hassan campus wall." tip="Double-check the address, or jump straight to the Hassan map." primary_href=home_url primary_label="Back to Homi" secondary_href=places_url secondary_label="Open places map" %}
+{% endblock %}
