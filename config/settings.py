@@ -44,6 +44,9 @@ for _host in (
     os.environ.get('RENDER_EXTERNAL_HOSTNAME', '').strip(),
     os.environ.get('RAILWAY_PUBLIC_DOMAIN', '').strip(),
     os.environ.get('KOYEB_PUBLIC_DOMAIN', '').strip(),
+    os.environ.get('VERCEL_URL', '').strip(),
+    os.environ.get('VERCEL_BRANCH_URL', '').strip(),
+    os.environ.get('VERCEL_PROJECT_PRODUCTION_URL', '').strip(),
     (
         f"{os.environ.get('FLY_APP_NAME', '').strip()}.fly.dev"
         if os.environ.get('FLY_APP_NAME', '').strip()
@@ -56,6 +59,12 @@ for _host in (
         _origin = f'https://{_host}'
         if _origin not in CSRF_TRUSTED_ORIGINS:
             CSRF_TRUSTED_ORIGINS.append(_origin)
+
+if os.environ.get('VERCEL'):
+    if '.vercel.app' not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append('.vercel.app')
+    if 'https://*.vercel.app' not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append('https://*.vercel.app')
 
 INSTALLED_APPS = [
     'django.contrib.admin',

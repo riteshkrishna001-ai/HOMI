@@ -545,6 +545,9 @@ class PlacesMessagesAndSeedTests(TestCase):
         u1.profile.refresh_from_db()
         self.assertEqual(u1.profile.hometown, 'Udupi')
 
+        import config.wsgi as wsgi_mod
+        self.assertIs(wsgi_mod.app, wsgi_mod.application)
+
 
 class AdminControlsAndAccessTests(TestCase):
     def setUp(self):

@@ -144,7 +144,20 @@ This repository includes `render.yaml`, `Procfile`, `Dockerfile`, `gunicorn`, `w
    - `DATABASE_URL`: your PostgreSQL URL
    - `HOMI_SEED_PASSWORD`: *(optional)* custom password for demo student accounts on first boot
 
-### Option C: Run with Docker
+### Option C: 100% Free Forever (No Credit Card) on Vercel + Neon PostgreSQL
+
+1. Create a free PostgreSQL database on **[Neon](https://neon.tech/)** (via GitHub sign-in) and copy its `DATABASE_URL` (`postgresql://...?sslmode=require`).
+2. Sign in to **[Vercel](https://vercel.com/)** with **GitHub** (Hobby plan is free forever, no credit card required) and import `riteshkrishna001-ai/HOMI`.
+3. Add these **Environment Variables** in Vercel Project Settings:
+   - `DJANGO_SECRET_KEY`: a long random secret (50+ characters)
+   - `DJANGO_DEBUG`: `False`
+   - `DJANGO_SECURE_SSL_REDIRECT`: `False` *(Vercel handles HTTPS redirect at the edge)*
+   - `DJANGO_SECURE_COOKIES`: `True`
+   - `DATABASE_URL`: your Neon PostgreSQL connection string
+   - `HOMI_ADMIN_USN` & `HOMI_ADMIN_PASSWORD`: *(optional)* auto-promotes your admin USN during deploy
+4. Click **Deploy** — [vercel.json](vercel.json) runs `collectstatic`, migrates Neon, seeds data, and deploys Django natively to `https://<project>.vercel.app`.
+
+### Option D: Run with Docker
 
 ```bash
 docker build -t homi-mce .
